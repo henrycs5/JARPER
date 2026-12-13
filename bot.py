@@ -16,8 +16,8 @@ class Client(commands.Bot):
         if message.author == self.user: 
             return
         
-        if message.content.startswith(data["YNC"]):
-            await message.channel.send(data["BEPT"])
+        if message.content.startswith(jarp_ids["YNC"]):
+            await message.channel.send(jarp_ids["BEPT"])
             
     async def on_reaction_add(self, reaction, user):
         await reaction.message.channel.send('💀')
@@ -37,5 +37,5 @@ intents = discord.Intents.default()
 intents.message_content = True
 intents.members = True
 client = Client(command_prefix="!", intents=intents)
-DEV_GUILD = discord.Object(id=GUILD_IDS["TESTING_ID"])
-# COMMUNITY_GUILD = discord.Object(id=GUILD_IDS["TARGET_ID"])
+DEV_GUILD = discord.Object(id=SPECIAL["JARP Archival"])
+DEV_ID = SPECIAL["JARP Archival"]
