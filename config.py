@@ -1,44 +1,48 @@
 import discord
-from datetime import datetime, timezone
-from dotenv import load_dotenv
 import os
-from pathlib import Path
 import json
+import asyncio
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from pathlib import Path
+from dotenv import load_dotenv
 # --------------------------------------------------------------------- ASSETS ---------------------------------------------------------------------
 load_dotenv()
-IDS = os.getenv("IDS")
+IDS = os.getenv("JARP_ID")
 file_path = Path(__file__).parent / IDS
 with open(file_path) as file:
-    data = json.load(file)
+    jarp_ids = json.load(file)
 
-GUILD_IDS = data["GUILD_IDS"]
-CATEGORIES = data["CATEGORIES"]
-SPECIAL = data["SPECIAL"]
+TIME_ZONE = ZoneInfo("America/Los_Angeles")
+CATEGORIES = jarp_ids["CATEGORIES"]
+SPECIAL = jarp_ids["SPECIAL"]
+WRAP_CHANNELS = ["summary", "files", "art", "music", "media", "gifs"]
+sum_descript = jarp_ids["sum_descript"]
+media_lock = asyncio.Lock()
 
-WRAP_CHANNELS = ["summary", "files", "media", "gifs", "art"]
-ICON = data["ICON"]
-
-history = {
-    "total_messages": 0,
-    "total_files": 0,
-    "total_gifs": 0,
-    "members": {}
-}
+DATA = {}
 
 async def make_archive():
     archive = {
+        "last_updated": None,
+        "channel_ids": {},
         "server_stats": {
             "messages": 0,
+            "total_files": 0,
+            "total_media": 0,
+            "total_music": 0,
+            "total_gifs": 0,
+            "total_art": 0,
+            "favorite_gif": None,
             "active_members": {},
-            "new_members": [],
-            "favorite_gif": []
+            "new_members": []
         },
-        "channel_ids": {},
         "assets": {
             "files": [],
+            "art": [],
             "media": [], 
-            "gifs": {}, 
-            "art": []
+            "music": [],
+            "gifs": {} 
         }
     }
     return archive
@@ -51,11 +55,21 @@ class JARP_Member():
         self.avatar = member.display_avatar.url
         self.joined = member.joined_at
         self.total_messages = 0
+        self.total_files = 0
+        self.total_art = 0
+        self.total_media = 0
+        self.total_music = 0
+        self.total_gifs = 0
 
     async def stats(self):
         embed = discord.Embed(
             description=
                 f'- Sent {self.total_messages} messages this year!\n'
+                f'- Uploaded {self.total_files} files this year!\n'
+                f'- Created {self.total_art} artworks this year!\n'
+                f'- Shared {self.total_media} links this year!\n'
+                f'- Discovered {self.total_music} songs this year!\n'
+                f'- Spammed {self.total_gifs} gifs this year!\n'
                 f'- Joined <t:{int(self.joined.timestamp())}:R>',
             color=discord.Color.blue()
         )
@@ -65,3 +79,61 @@ class JARP_Member():
         )
         embed.set_thumbnail(url=self.avatar)
         return embed
+    
+    @classmethod
+    def from_dict(cls, data):
+        member = cls.__new__(cls)
+
+        member.display_name = data["display_name"]
+        member.user = data["user"]
+        member.id = data["id"]
+        member.avatar = data["avatar"]
+        member.joined = datetime.fromisoformat(data["joined"])
+        member.total_messages = data["total_messages"]
+        member.total_files = data["total_files"]
+        member.total_art = data["total_art"]
+        member.total_media = data["total_media"]
+        member.total_music = data["total_music"]
+        member.total_gifs = data["total_gifs"]
+
+        return member
+
+    def to_dict(self):
+        return {
+            "display_name": self.display_name,
+            "user": self.user,
+            "id": self.id,
+            "avatar": self.avatar,
+            "joined": self.joined.isoformat(),
+            "total_messages": self.total_messages,
+            "total_files": self.total_files,
+            "total_art": self.total_art,
+            "total_media": self.total_media,
+            "total_gifs": self.total_gifs
+        }
+# ------------------------------------------------------------------ Classses -------------------------------------------------------------------
+class Attachment():
+    def __init__(self, attachments, message):
+        self.date = message.created_at
+        self.attachments = attachments
+        self.message = message
+
+class Media():
+    def __init__(self, embed, message):
+        self.date = message.created_at
+        self.embed = embed
+        self.message = message
+
+class Gif():
+    def __init__(self, gif, message):
+        self.count = 1
+        self.last_used = message.created_at
+        self.gif = gif 
+        self.message = message
+
+    def update(self, message):
+        self.count += 1
+        self.last_used = message.created_at
+        self.gif.set_field_at(0, name="GIF Count", value=self.count, inline=False)
+        self.gif.set_field_at(1, name="Last Used", value=f'<t:{int(message.created_at.timestamp())}:R>', inline=False)
+    
