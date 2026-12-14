@@ -6,7 +6,7 @@ from summary import *
 # ------------------------------------------------------------------- Compile -------------------------------------------------------------------
 async def compile(interaction, start, end, archive: dict, guild_id: int):
     DISCORD_SERVER = client.get_guild(guild_id)
-    print(f'Wrapping {start.month}/{start.day}/{start.year} to {end.month}/{end.day}/{end.year} from {interaction.guild.name}! ({interaction.guild.id})')
+    print(f'Wrapping {DISCORD_SERVER.name} from {start.month}/{start.day}/{start.year} to {end.month}/{end.day}/{end.year} at {interaction.guild.name}! ({interaction.guild.id})')
     server_stats = archive["server_stats"]
     
     print(f'Retrieving Members')
