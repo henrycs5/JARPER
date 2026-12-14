@@ -7,7 +7,8 @@ A discord bot that compiles images, attachments, gifs, and websites in a discord
 JARPER isn't at a place where it completely summarizies every event that has happened in the discord server. In fact it raises ethical concerns in whether or not I should store chat logs and feed it to ChatGPT. I choose not to do that to respect the privacy of my friends -- even if the chat logs were anonymous.
 
 ### What it is used for
-The very reason why I decided to create this discord bot is to speed up compiling a discord server in general. Going through every channel with thousands of results is a lot to go through. With this bot it's getting...
+The very reason why I decided to create this discord bot is to speed up compiling a discord server in general. Going through every channel with thousands of results is a lot to go through.
+#### JARPER is getting:
 - Attachments: Uploaded files.
 - Art: Dedicated art channels.
 - Music: Supports YouTube and Spotify.
