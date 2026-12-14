@@ -8,7 +8,8 @@ JARPER isn't at a place where it completely summarizies every event that has hap
 
 ### What it is used for
 The very reason why I decided to create this discord bot is to speed up compiling a discord server in general. Going through every channel with thousands of results is a lot to go through.
-#### JARPER is getting:
+
+### What it's getting
 - Attachments: Uploaded files.
 - Art: Dedicated art channels.
 - Music: Supports YouTube and Spotify.
