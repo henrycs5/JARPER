@@ -36,18 +36,20 @@ async def wrap_category(category, start, end, archive, interaction, discord_serv
     print(f'Wrapping... [{category}] category')   
     file_channels = category.text_channels + category.voice_channels
     for channel in category.text_channels:
-        file_channels.extend(channel.threads)
-        async for thread in channel.archived_threads(limit=None):
-            file_channels.append(thread)
+        if not channel.permissions_for(interaction.guild.me).view_channel:
+            # print(f"Skipping inaccessible channel: {channel.name}")
+            return
+        try:
+            async for thread in channel.archived_threads(limit=None):
+                file_channels.append(thread)
+        except discord.Forbidden:
+            print(f"Missing access to archived threads in #{channel.name}")
     
-    await asyncio.gather(*(wrap_channel(channel, start, end, archive, interaction, discord_server) for channel in file_channels))
+    await asyncio.gather(*(wrap_channel(channel, start, end, archive, discord_server) for channel in file_channels))
 
 
-async def wrap_channel(channel, start, end, archive, interaction, discord_server):
+async def wrap_channel(channel, start, end, archive, discord_server):
     server_stats = archive["server_stats"]
-    if not channel.permissions_for(interaction.guild.me).view_channel:
-        # print(f"Skipping inaccessible channel: {channel.name}")
-        return
     print(f'Searching... [{channel.name}]')
     async for message in channel.history(after=start, before=end, limit=None):
         if message.author.bot:
