@@ -5,6 +5,7 @@ from media import *
 from summary import *
 # ------------------------------------------------------------------- Compile -------------------------------------------------------------------
 async def compile(interaction, start, end, archive: dict, guild_id: int):
+    start_timer = time.perf_counter()
     DISCORD_SERVER = client.get_guild(guild_id)
     print(f'Wrapping {DISCORD_SERVER.name} from {start.month}/{start.day}/{start.year} to {end.month}/{end.day}/{end.year} at {interaction.guild.name}! ({interaction.guild.id})')
     server_stats = archive["server_stats"]
@@ -27,23 +28,30 @@ async def compile(interaction, start, end, archive: dict, guild_id: int):
             server_categories.append(category)
     await asyncio.gather(*(wrap_category(category, start, end, archive, interaction, DISCORD_SERVER) for category in server_categories))
 
-    await sort_data(archive)    
+    await sort_data(archive)
+    elasped = time.perf_counter() - start_timer
+    print(f'Fetching Media Execution Time: {await time_taken(elasped)}')
+    
     await save_data()
     await send_media(start, archive)
     await condenseSummary(start, archive, guild_id)
 # -------------------------------------------------------------- SEARCH CHANNELS --------------------------------------------------------------
 async def wrap_category(category, start, end, archive, interaction, discord_server):
     print(f'Wrapping... [{category}] category')   
-    file_channels = category.text_channels + category.voice_channels
-    for channel in category.text_channels:
-        if not channel.permissions_for(interaction.guild.me).view_channel:
-            # print(f"Skipping inaccessible channel: {channel.name}")
-            return
-        try:
-            async for thread in channel.archived_threads(limit=None):
-                file_channels.append(thread)
-        except discord.Forbidden:
-            print(f"Missing access to archived threads in #{channel.name}")
+    file_channels = []
+
+    for channel in category.text_channels + category.voice_channels:
+        permissions = channel.permissions_for(interaction.guild.me)
+        if permissions.view_channel and permissions.read_message_history and channel.id:
+            file_channels.append(channel)
+
+    for channel in file_channels:
+        if isinstance(channel, discord.TextChannel):
+            try:
+                async for thread in channel.archived_threads(limit=None):
+                    file_channels.append(thread)
+            except discord.Forbidden:
+                print(f"Missing access to archived threads in #{channel.name}")
     
     await asyncio.gather(*(wrap_channel(channel, start, end, archive, discord_server) for channel in file_channels))
 
@@ -98,45 +106,67 @@ async def send_media(start, archive: dict):
     channels = archive["channel_ids"]
     assets = archive["assets"]
 
-    print(f'Sending Files...')
+    print('Sending Files...')
+    timer = time.perf_counter()
     for file in assets["files"]:
         if file.date > start:
-            await channels["files"].send(embeds=file.attachments, view = MessageLinkView(file.message))
-        else:
-            continue
+            await channels["files"].send(embeds=file.attachments, view=MessageLinkView(file.message))
 
-    print(f'Sending Art...')
+    elapsed = time.perf_counter() - timer
+    print(f'Files: {await time_taken(elapsed)}')
+
+
+    print('Sending Art...')
+    timer = time.perf_counter()
     for art in assets["art"]:
         if art.date > start:
-            await channels["art"].send(embeds=art.attachments, view = MessageLinkView(art.message))
-        else:
-            continue
-    
-    print(f'Sending Music...')
+            if isinstance(art, Attachment):
+                await channels["art"].send(embeds=art.attachments, view=MessageLinkView(art.message))
+            else:
+                await channels["art"].send(embed=art.embed, view=MessageLinkView(art.message))
+
+    elapsed = time.perf_counter() - timer
+    print(f'Art: {await time_taken(elapsed)}')
+
+
+    print('Sending Music...')
+    timer = time.perf_counter()
     for music in assets["music"]:
         if music.date > start:
-            await channels["music"].send(embed=music.embed, view = MessageLinkView(music.message))
-        else:
-            continue
+            if isinstance(music, Media):
+                await channels["music"].send(embed=music.embed, view=MessageLinkView(music.message))
+            else:
+                await channels["music"].send(embed=music.attachments, view=MessageLinkView(music.message))
 
-    print(f'Sending Media...')
+    elapsed = time.perf_counter() - timer
+    print(f'Music: {await time_taken(elapsed)}')
+
+
+    print('Sending Media...')
+    timer = time.perf_counter()
     for media in assets["media"]:
         if media.date > start:
-            await channels["media"].send(embed=media.embed, view = MessageLinkView(media.message))
-        else:
-            continue
+            await channels["media"].send(embed=media.embed, view=MessageLinkView(media.message))
 
-    print(f'Sending Gifs...')
+    elapsed = time.perf_counter() - timer
+    print(f'Media: {await time_taken(elapsed)}')
+
+
+    print('Sending Gifs...')
+    timer = time.perf_counter()
     for giphy in assets["gifs"].values():
         await channels["gifs"].send(embed=giphy.gif)
+
+    elapsed = time.perf_counter() - timer
+    print(f'Gifs: {await time_taken(elapsed)}')
 #- ---------------------------------------------------------------- SORTING ! -----------------------------------------------------------------
 async def sort_data(archive: dict):
     assets = archive["assets"]
     server_stats = archive["server_stats"]
     print(f'Sorting Stuff!')
 
-    for category in ("files", "media", "art"):
-        assets[category] = sorted(assets[category], key=lambda item: item.date,)
+    for category in ("files", "media", "music", "art"):
+        assets[category] = sorted(assets[category], key=lambda item: item.date)
 
     server_stats["active_members"] = dict(sorted(server_stats["active_members"].items(), key=lambda member: member[1].total_messages, reverse=True))
     server_stats["new_members"].sort(key=lambda item: item[0])
