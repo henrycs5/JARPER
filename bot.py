@@ -19,16 +19,16 @@ class Client(commands.Bot):
         if message.content.startswith(jarp_ids["YNC"]):
             await message.channel.send(jarp_ids["BEPT"])
             
-    async def on_reaction_add(self, reaction, user):
-        await reaction.message.channel.send('💀')
+    # async def on_reaction_add(self, reaction, user):
+    #     await reaction.message.channel.send('💀')
 
 class MessageLinkView(discord.ui.View):
-    def __init__(self, message):
+    def __init__(self, message_url):
         super().__init__()
         self.add_item(
             discord.ui.Button(
                 label="Jump to Original Message",
-                url=message.jump_url,
+                url=message_url,
                 style=discord.ButtonStyle.link
             )
         )
