@@ -3,6 +3,7 @@ from data import *
 
 # -------------------------------------------------------------------- SUMMARY --------------------------------------------------------------------
 async def condenseSummary(year: int, archive, guild_id):
+    timer = time.perf_counter()
     DISCORD_SERVER = client.get_guild(guild_id)
     server_name = DISCORD_SERVER.name
     server_stats = archive["server_stats"]
@@ -23,13 +24,14 @@ async def condenseSummary(year: int, archive, guild_id):
         for i in range(0, len(recap), 10):
             if recap:
                 await channels["summary"].send(embeds=recap[i:i + 10])
+    elapsed = time.perf_counter() - timer
+    print(f'Summary: {await time_taken(elapsed)}')
 
-
-async def summary_stats(start, discord_server, archive: dict):
+async def summary_stats(year, discord_server, archive: dict):
     embeds = []
     icon = discord_server.icon.url
     server_name = discord_server.name
-    wrap_name = f'{start.year} {server_name}'
+    wrap_name = f'{year} {server_name}'
     server_stats = archive["server_stats"]
 
     stats = discord.Embed(
@@ -42,7 +44,7 @@ async def summary_stats(start, discord_server, archive: dict):
         value=
         f'- {server_stats["messages"]} total messages!\n'
         f'- {server_stats["total_files"]} total files uploaded!\n'
-        f'- {server_stats["total_art"]} total art created!\n'
+        f'- {server_stats["total_art"]}~ total artworks created!\n'
         f'- {server_stats["total_media"]} total media shared!\n'
         f'- {server_stats["total_music"]} total music discovered!\n'
         f'- {server_stats["total_gifs"]} total gifs spammed!\n',
