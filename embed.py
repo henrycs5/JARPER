@@ -2,8 +2,30 @@ import discord
 from urllib.parse import urlparse, parse_qs
 from bot import *
 from data import *
-from extract_media import *
+from extract import *
 # ------------------------------------------------------------------ Embeds -------------------------------------------------------------------
+async def get_attachments(message, forward):
+    attachments = []
+    content = message
+    if forward:
+        content = forward
+    for attached in content.attachments:
+        if attached.filename.lower() == "image0.gif":
+            continue
+
+        embed = await attachment_embed(message)
+        if forward:
+            embed.set_footer(text="Forwarded Message")
+
+        if attached.url:
+            embed.set_image(url=attached.url)
+
+        embed.title = attached.filename
+        embed.url = attached.url
+        attachments.append(embed)
+
+    return attachments
+
 async def attachment_embed(message):
     embed = discord.Embed(
         title="Insert Title",
@@ -106,5 +128,3 @@ async def add_media_image(url):
         if video_id:
             thumbnail = f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg"
             return thumbnail
-
-

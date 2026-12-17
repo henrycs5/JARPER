@@ -19,8 +19,6 @@ class Client(commands.Bot):
         if message.content.startswith(jarp_ids["YNC"]):
             await message.channel.send(jarp_ids["BEPT"])
             
-    # async def on_reaction_add(self, reaction, user):
-    #     await reaction.message.channel.send('💀')
 
 class MessageLinkView(discord.ui.View):
     def __init__(self, message_url):

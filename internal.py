@@ -1,7 +1,7 @@
 import asyncio
 from bot import *
 from data import *
-from media import *
+from fetch import *
 from summary import *
 # ------------------------------------------------------------------- Compile -------------------------------------------------------------------
 async def compile(interaction, start, end, archive: dict, guild_id: int):
@@ -33,8 +33,8 @@ async def compile(interaction, start, end, archive: dict, guild_id: int):
     print(f'Fetching Media Execution Time: {await time_taken(elasped)}')
     
     await save_data()
-    await send_media(start, archive)
     await condenseSummary(start, archive, guild_id)
+    await send_media(start, archive)
 # -------------------------------------------------------------- SEARCH CHANNELS --------------------------------------------------------------
 async def wrap_category(category, start, end, archive, interaction, discord_server):
     print(f'Wrapping... [{category}] category')   
@@ -95,12 +95,6 @@ async def create_wrap_category(interaction, wrap_name, start, archive):
     await interaction.followup.send(f'{start.year} Wrap Category and Channels Created!', ephemeral=True)
 
     return category
-
-
-async def clear_channel(channel):
-    print(f'Clearing {channel.name}')
-    async for message in channel.history(limit=None):
-        await message.delete()
 # ---------------------------------------------------------------- SEND MEDIA! ----------------------------------------------------------------
 async def send_media(start, archive: dict):
     channels = archive["channel_ids"]
@@ -136,7 +130,7 @@ async def send_media(start, archive: dict):
             if isinstance(music, Media):
                 await channels["music"].send(embed=music.embed, view=MessageLinkView(music.message))
             else:
-                await channels["music"].send(embed=music.attachments, view=MessageLinkView(music.message))
+                await channels["music"].send(embeds=music.attachments, view=MessageLinkView(music.message))
 
     elapsed = time.perf_counter() - timer
     print(f'Music: {await time_taken(elapsed)}')

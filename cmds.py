@@ -53,9 +53,9 @@ async def unwrap(interaction: discord.Interaction, year: int, guild_id: str, def
     category =  discord.utils.get(interaction.guild.categories,name=wrap_name)
 
     if category is not None:
-        for channels in interaction.guild.text_channels:
-            if channels.category == category:
-                await channels.delete()
+        for channel in interaction.guild.text_channels:
+            if channel.category == category:
+                await channel.delete()
         await category.delete()
         await interaction.edit_original_response(content=f'{wrap_name} was found and deleted!')
     else: 
@@ -86,15 +86,13 @@ async def extend_wrap(interaction: discord.Interaction, year: int, guild_id: str
             if not archive:
                 await interaction.edit_original_response(content=f'{wrap_name} didn\'t have life support!')
                 return
-            print(archive.keys())
-            print(archive.get("last_updated"))
             start = archive["last_updated"]
             channels = archive["channel_ids"]
-            print(f'Mapping Channels')
-            for name in WRAP_CHANNELS:
-                channels[name] = discord.utils.get(category.text_channels,name=f'{start.year}-{name}')
-            await save_data()
-            await clear_channel(channels["summary"])
+            if channels["gifs"] is None:
+                print("GIF channel wasn't found!")
+                return
+            await channels["gifs"].delete()
+            channels["gifs"] = await category.create_text_channel(name="2026-gifs")
             
             if start.year == end.year: # If start is the same as end, wrap in that year's timeframe.
                 if start.date() < created.date():
@@ -143,9 +141,9 @@ async def load_wrap(interaction: discord.Interaction, year: int, guild_id: str, 
                     start = created              
             elif start.year < end.year: # If start is before end, wrap the year from start to new years.  
                 end = datetime(start.year + 1, 1, 1, tzinfo=ZoneInfo("America/Los_Angeles"))
-            
-            await send_media(start, archive)
-            await condenseSummary(start, archive, actual_id)            
+
+            await condenseSummary(start, archive, actual_id)
+            await send_media(start, archive)     
             await interaction.followup.send(f'{wrap_name} Wrapped!', ephemeral=True)
         else:
             await interaction.edit_original_response(content=f'{wrap_name}: "If you wish to defeat me, train for another 3,000 years!"')

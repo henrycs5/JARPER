@@ -4,29 +4,6 @@ from urllib.parse import urlparse, urlunparse, urljoin
 from bs4 import BeautifulSoup
 from bot import *
 from data import *
-from media_embed import attachment_embed
-# ------------------------------------------------------------------- Media --------------------------------------------------------------------
-async def get_attachments(message, forward):
-    attachments = []
-    content = message
-    if forward:
-        content = forward
-    for attached in content.attachments:
-        if attached.filename.lower() == "image0.gif":
-            continue
-
-        embed = await attachment_embed(message)
-        if forward:
-            embed.set_footer(text="Forwarded Message")
-
-        if attached.url:
-            embed.set_image(url=attached.url)
-
-        embed.title = attached.filename
-        embed.url = attached.url
-        attachments.append(embed)
-
-    return attachments
 # ------------------------------------------------------------------- Media --------------------------------------------------------------------
 def normalize_url(url):
     parsed = urlparse(url)

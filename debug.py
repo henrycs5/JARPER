@@ -14,3 +14,8 @@ async def time_taken(elapsed):
     parts.append(f"{milliseconds}ms")
 
     return " ".join(parts)
+
+async def clear_channel(channel):
+    print(f'Clearing {channel.name}')
+    async for message in channel.history(limit=None):
+        await message.delete()

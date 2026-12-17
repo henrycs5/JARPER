@@ -1,8 +1,8 @@
 from bot import *
 from data import *
-from extract_media import *
-from media_embed import *
-
+from extract import *
+from embed import *
+# ----------------------------------------------------------------- Stats ---------------------------------------------------------------------
 async def append_gif(message, embed, url, archive: dict):
     server_stats = archive["server_stats"]
     gifs_store = archive["assets"]["gifs"]

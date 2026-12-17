@@ -1,8 +1,8 @@
 import re
 from bot import *
 from data import *
-from media_embed import *
-from media_stats import *
+from embed import *
+from stats import *
 # ---------------------------------------------------------------- Attachments ----------------------------------------------------------------
 async def fetch_attachments(message, channel, archive: dict):
     forward = None

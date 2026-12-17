@@ -2,3 +2,4 @@ jarp_id.json
 .env
 __pycache__/
 data.json
+backup.json

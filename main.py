@@ -45,5 +45,33 @@ async def rezero(interaction: discord.Interaction, year: int, guild_id: str = No
     await interaction.response.defer(ephemeral=True)
     await unwrap(interaction, year, guild_id, False)
     await load_wrap(interaction, year, guild_id, False)
+
+@client.tree.command(name="durr", description="durr", guild=DEV_GUILD)
+async def hyoo(interaction: discord.Interaction):
+    await interaction.response.defer(ephemeral=True)
+    config.DATA = await load_data("Just A Random Place", 2026)
+    archive = config.DATA.get("Just A Random Place", {}).get(str(2026))
+    assets = archive["assets"]
+    channels = archive["channel_ids"]
+
+    print('Sending Music...')
+    timer = time.perf_counter()
+    for music in assets["music"]:
+        if isinstance(music, Media):
+            await channels["music"].send(embed=music.embed, view=MessageLinkView(music.message))
+        else:
+            await channels["music"].send(embeds=music.attachments, view=MessageLinkView(music.message))
+
+    elapsed = time.perf_counter() - timer
+    print(f'Music: {await time_taken(elapsed)}')
+
+    print('Sending Media...')
+    timer = time.perf_counter()
+    for media in assets["media"]:
+        await channels["media"].send(embed=media.embed, view=MessageLinkView(media.message))
+    elapsed = time.perf_counter() - timer
+    print(f'Media: {await time_taken(elapsed)}')
+    
+    await interaction.edit_original_response("hi")
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 client.run(TOKEN) # "You really think I would upload my Discord token like that?"

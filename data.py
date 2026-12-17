@@ -6,7 +6,7 @@ import os
 import asyncio
 
 from datetime import datetime
-from time_stuff import *
+from debug import *
 from bot import *
 
 LOADED_ARCHIVES = set()
@@ -559,6 +559,9 @@ async def deserialize_archive(archive):
 def make_json_safe(value):
     if isinstance(value, datetime):
         return value.isoformat()
+
+    if isinstance(value, discord.Message):
+        return serialize_message(value)
 
     if isinstance(value, (discord.abc.GuildChannel, discord.Thread)):
         return value.id

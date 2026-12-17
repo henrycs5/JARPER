@@ -18,6 +18,8 @@ async def condenseSummary(year: int, archive, guild_id):
         await divider(f'{server_name}\'s Favorite GIF!'),
         server_stats["favorite_gif"]
     ]
+    
+    await clear_channel(channels["summary"])
 
     print(f'Sending Summaries!')
     for recap in summaries:
