@@ -84,21 +84,13 @@ async def deserialize_channels(channel_ids):
 
 
 def serialize_message(message):
-    if message is None:
-        return None
-
-    if isinstance(message, str):
+    if message is None or isinstance(message, str):
         return message
 
     if isinstance(message, dict):
         return message.get("url")
 
-    return {
-        "url": message.jump_url,
-        "guild_id": message.guild.id if message.guild else None,
-        "channel_id": message.channel.id,
-        "message_id": message.id
-    }
+    return message.jump_url
 
 
 def deserialize_message(data):
@@ -208,7 +200,7 @@ def serialize_asset(asset):
             "type": "attachment",
             "date": to_json_datetime(asset.date),
             "attachments": serialize_embeds(asset.attachments),
-            "message": serialize_message(asset.message)
+            "message_url": serialize_message(asset.message)
         }
 
     if isinstance(asset, Media):
@@ -216,7 +208,7 @@ def serialize_asset(asset):
             "type": "media",
             "date": to_json_datetime(asset.date),
             "embed": serialize_embeds(asset.embed),
-            "message": serialize_message(asset.message)
+            "message_url": serialize_message(asset.message)
         }
 
     return asset
@@ -263,7 +255,9 @@ def deserialize_asset(data, category):
     )
 
     asset.date = parse_datetime(data.get("date"))
-    asset.message = deserialize_message(data.get("message"))
+    asset.message = deserialize_message(
+        data.get("message_url", data.get("message"))
+    )
 
     if isinstance(asset, Attachment):
         asset.attachments = deserialize_embeds(data.get("attachments"))
@@ -281,7 +275,7 @@ def serialize_gif(gif):
         "count": gif.count,
         "last_used": to_json_datetime(gif.last_used),
         "gif": serialize_embeds(gif.gif),
-        "message": serialize_message(gif.message)
+        "message_url": serialize_message(gif.message)
     }
 
 
@@ -300,7 +294,9 @@ def deserialize_gif(data):
 
     gif.last_used = parse_datetime(data.get("last_used"))
     gif.gif = deserialize_embeds(data.get("gif"))
-    gif.message = deserialize_message(data.get("message"))
+    gif.message = deserialize_message(
+        data.get("message_url", data.get("message"))
+    )
 
     return gif
 
@@ -561,7 +557,7 @@ def make_json_safe(value):
         return value.isoformat()
 
     if isinstance(value, discord.Message):
-        return serialize_message(value)
+        return value.jump_url
 
     if isinstance(value, (discord.abc.GuildChannel, discord.Thread)):
         return value.id

@@ -116,20 +116,20 @@ class Attachment():
     def __init__(self, attachments, message):
         self.date = message.created_at
         self.attachments = attachments
-        self.message = message
+        self.message = message.jump_url
 
 class Media():
     def __init__(self, embed, message):
         self.date = message.created_at
         self.embed = embed
-        self.message = message
+        self.message = message.jump_url
 
 class Gif():
     def __init__(self, gif, message):
         self.count = 1
         self.last_used = message.created_at
         self.gif = gif 
-        self.message = message
+        self.message = message.jump_url
 
     def update(self, message):
         self.count += 1

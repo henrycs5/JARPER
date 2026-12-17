@@ -18,7 +18,7 @@ async def condenseSummary(year: int, archive, guild_id):
         await divider(f'{server_name}\'s Favorite GIF!'),
         server_stats["favorite_gif"]
     ]
-    
+
     await clear_channel(channels["summary"])
 
     print(f'Sending Summaries!')
@@ -29,11 +29,11 @@ async def condenseSummary(year: int, archive, guild_id):
     elapsed = time.perf_counter() - timer
     print(f'Summary: {await time_taken(elapsed)}')
 
-async def summary_stats(year, discord_server, archive: dict):
+async def summary_stats(start, discord_server, archive: dict):
     embeds = []
     icon = discord_server.icon.url
     server_name = discord_server.name
-    wrap_name = f'{year} {server_name}'
+    wrap_name = f'{start.year} {server_name}'
     server_stats = archive["server_stats"]
 
     stats = discord.Embed(
