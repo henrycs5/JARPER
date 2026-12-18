@@ -32,7 +32,7 @@ async def wrap(interaction: discord.Interaction, year: int, guild_id: str, defer
                 end = datetime(start.year + 1, 1, 1, tzinfo=ZoneInfo("America/Los_Angeles"))
 
             await compile(interaction, start, end, archive, actual_id)
-            await interaction.followup.send(f'{wrap_name} Wrapped!', ephemeral=True)
+            await interaction.followup.send(content=f'{wrap_name} Wrapped!', ephemeral=True)
         else:
             await interaction.edit_original_response(content=f'Bro you already have {wrap_name} are you stupid?')
     else:
@@ -135,6 +135,7 @@ async def load_wrap(interaction: discord.Interaction, year: int, guild_id: str, 
                 return
 
             category = await create_wrap_category(interaction, wrap_name, start, archive)
+            await save_data()
             
             if start.year == end.year: # If start is the same as end, wrap in that year's timeframe.
                 if start.date() < created.date():
@@ -142,8 +143,10 @@ async def load_wrap(interaction: discord.Interaction, year: int, guild_id: str, 
             elif start.year < end.year: # If start is before end, wrap the year from start to new years.  
                 end = datetime(start.year + 1, 1, 1, tzinfo=ZoneInfo("America/Los_Angeles"))
 
-            await condenseSummary(start, archive, actual_id)
-            await send_media(start, archive)     
+            await asyncio.gather(
+                condenseSummary(start, archive, actual_id),
+                send_media(start, archive)
+            )
             await interaction.followup.send(f'{wrap_name} Wrapped!', ephemeral=True)
         else:
             await interaction.edit_original_response(content=f'{wrap_name}: "If you wish to defeat me, train for another 3,000 years!"')

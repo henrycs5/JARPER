@@ -27,6 +27,7 @@ async def get_attachments(message, forward):
     return attachments
 
 async def attachment_embed(message):
+    date = message.created_at.astimezone(TIME_ZONE)
     embed = discord.Embed(
         title="Insert Title",
         color=discord.Color.blue()
@@ -38,7 +39,7 @@ async def attachment_embed(message):
     )
     embed.add_field(
         name="Date",
-        value=f"<t:{int(message.created_at.timestamp())}:F>",
+        value=f'<t:{int(date.timestamp())}:F>',
         inline=False
     )
     return embed
@@ -57,6 +58,7 @@ async def get_embed(url, message, forward):
 
 async def frequent_gifs(gif_embed, link, message):
     data = await get_og_data(link)
+    date = message.created_at.astimezone(TIME_ZONE)
     if data:
         title = data.get("title")
         image_url = data.get("url")
@@ -78,7 +80,7 @@ async def frequent_gifs(gif_embed, link, message):
     )
     embed.add_field(
         name="Last Used",
-        value=f'<t:{int(message.created_at.timestamp())}:R>',
+        value=f'<t:{int(date.timestamp())}:F>',
         inline=False
     )
     embed.set_image(url=image_url)
@@ -86,6 +88,7 @@ async def frequent_gifs(gif_embed, link, message):
 # ----------------------------------------------------------------- HELPERS -------------------------------------------------------------------
 async def media_embed(link, message):
     data = await get_og_data(link)
+    date = message.created_at.astimezone(TIME_ZONE)
     the_title = data and data.get("title") or link
     if len(the_title) > 256:
         the_title = link
@@ -107,7 +110,7 @@ async def media_embed(link, message):
 
     embed.add_field(
         name="Date Sent",
-        value=f'<t:{int(message.created_at.timestamp())}:R>',
+        value=f'<t:{int(date.timestamp())}:F>',
         inline=False
     )
     return embed

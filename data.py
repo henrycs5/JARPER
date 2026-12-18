@@ -9,15 +9,22 @@ from datetime import datetime
 from debug import *
 from bot import *
 
+
 LOADED_ARCHIVES = set()
 
 FETCH_SEMAPHORE = asyncio.Semaphore(2)
 DESERIALIZE_SEMAPHORE = asyncio.Semaphore(100)
 
+PINNED_CATEGORIES = ("files", "art", "media", "music")
+
+
+# ---------------------------------------------------------------- Archive State
 
 def register_archive(server_name, year):
-    LOADED_ARCHIVES.add((server_name, str(year)))
+    LOADED_ARCHIVES.add((str(server_name), str(year)))
 
+
+# ---------------------------------------------------------------- Data Helpers
 
 def to_json_datetime(value):
     return value.isoformat() if isinstance(value, datetime) else value
@@ -44,15 +51,20 @@ def ensure_list(value):
     return value if isinstance(value, list) else []
 
 
+def ensure_collection(value):
+    return value if isinstance(value, (list, tuple, set)) else []
+
+
+# ---------------------------------------------------------------- Channels
+
 async def resolve_channel(channel_id):
     if isinstance(channel_id, (discord.abc.GuildChannel, discord.Thread)):
         return channel_id
 
-    if not isinstance(channel_id, int):
-        try:
-            channel_id = int(channel_id)
-        except (TypeError, ValueError):
-            return None
+    try:
+        channel_id = int(channel_id)
+    except (TypeError, ValueError):
+        return None
 
     channel = client.get_channel(channel_id)
 
@@ -63,7 +75,11 @@ async def resolve_channel(channel_id):
         async with FETCH_SEMAPHORE:
             return await client.fetch_channel(channel_id)
 
-    except (discord.NotFound, discord.Forbidden, discord.HTTPException) as error:
+    except (
+        discord.NotFound,
+        discord.Forbidden,
+        discord.HTTPException
+    ) as error:
         print(f"Failed to resolve channel {channel_id}: {error}")
         return None
 
@@ -74,50 +90,111 @@ async def deserialize_channels(channel_ids):
     for name, channel_id in channel_ids.items():
         channel = await resolve_channel(channel_id)
 
-        if channel is not None:
-            resolved[name] = channel
-        else:
+        if channel is None:
             print(f"Could not restore channel '{name}' ({channel_id})")
-            resolved[name] = None
+
+        resolved[name] = channel
 
     return resolved
 
+
+# ---------------------------------------------------------------- Messages
 
 def serialize_message(message):
     if message is None or isinstance(message, str):
         return message
 
+    if isinstance(message, discord.Message):
+        return message.jump_url
+
     if isinstance(message, dict):
-        return message.get("url")
-
-    return message.jump_url
-
-
-def deserialize_message(data):
-    if data is None:
-        return None
-
-    if isinstance(data, str):
-        return data
-
-    if isinstance(data, dict):
-        return data.get("url")
+        return (
+            message.get("url")
+            or message.get("message_url")
+            or message.get("jump_url")
+        )
 
     return None
 
+
+def deserialize_message(data):
+    if data is None or isinstance(data, str):
+        return data
+
+    if isinstance(data, dict):
+        return (
+            data.get("url")
+            or data.get("message_url")
+            or data.get("jump_url")
+        )
+
+    return None
+
+
+# ---------------------------------------------------------------- Pinned Months
+
+def validate_pinned_months(value):
+    pinned_months = ensure_dict(value)
+    validated = {}
+
+    for category in PINNED_CATEGORIES:
+        entries = ensure_collection(pinned_months.get(category))
+        validated[category] = set()
+
+        for item in entries:
+            if not isinstance(item, (list, tuple)) or len(item) != 2:
+                continue
+
+            month, message_url = item
+
+            if type(month) is not int or not 1 <= month <= 12:
+                continue
+
+            if not isinstance(message_url, str):
+                continue
+
+            validated[category].add((month, message_url))
+
+    return validated
+
+
+def serialize_pinned_months(pinned_months):
+    return {
+        category: [
+            list(item)
+            for item in sorted(
+                ensure_collection(pinned_months.get(category)),
+                key=lambda item: (item[0], item[1])
+            )
+            if isinstance(item, (list, tuple))
+            and len(item) == 2
+        ]
+        for category in PINNED_CATEGORIES
+    }
+
+
+# ---------------------------------------------------------------- Archive Validation
 
 def validate_archive(archive):
     if not isinstance(archive, dict):
         raise ValueError("Archive is not a valid dictionary.")
 
-    archive.setdefault("last_updated", archive.pop("lasted_updated", None))
+    if "last_updated" not in archive:
+        archive["last_updated"] = archive.pop("lasted_updated", None)
+    else:
+        archive.pop("lasted_updated", None)
 
-    if isinstance(archive["last_updated"], str):
-        archive["last_updated"] = parse_datetime(archive["last_updated"])
+    archive["last_updated"] = parse_datetime(
+        archive["last_updated"]
+    ) if isinstance(archive["last_updated"], str) else archive["last_updated"]
 
     archive["channel_ids"] = ensure_dict(archive.get("channel_ids"))
     archive["server_stats"] = ensure_dict(archive.get("server_stats"))
     archive["assets"] = ensure_dict(archive.get("assets"))
+
+    archive["pinned_months"] = validate_pinned_months(
+        archive.get("pinned_months")
+    )
 
     stats = archive["server_stats"]
     assets = archive["assets"]
@@ -125,19 +202,21 @@ def validate_archive(archive):
     stats["active_members"] = ensure_dict(stats.get("active_members"))
     stats["new_members"] = ensure_list(stats.get("new_members"))
     stats["favorite_gif"] = ensure_list(stats.get("favorite_gif"))
-    stats.setdefault("total_music", 0)
+
+    stats["total_music"] = stats.get("total_music", 0)
 
     if not isinstance(stats["total_music"], int):
         stats["total_music"] = 0
 
-    assets["files"] = ensure_list(assets.get("files"))
-    assets["media"] = ensure_list(assets.get("media"))
-    assets["art"] = ensure_list(assets.get("art"))
-    assets["music"] = ensure_list(assets.get("music"))
+    for category in ("files", "media", "art", "music"):
+        assets[category] = ensure_list(assets.get(category))
+
     assets["gifs"] = ensure_dict(assets.get("gifs"))
 
     return archive
 
+
+# ---------------------------------------------------------------- Embeds
 
 def serialize_embeds(embeds):
     if isinstance(embeds, discord.Embed):
@@ -182,6 +261,8 @@ def deserialize_embeds(embeds):
     return result
 
 
+# ---------------------------------------------------------------- Members
+
 def serialize_member(member):
     if isinstance(member, JARP_Member):
         data = member.to_dict()
@@ -189,10 +270,13 @@ def serialize_member(member):
         return data
 
     if isinstance(member, dict):
+        member = dict(member)
         member.setdefault("total_music", 0)
 
     return member
 
+
+# ---------------------------------------------------------------- Assets
 
 def serialize_asset(asset):
     if isinstance(asset, Attachment):
@@ -210,6 +294,14 @@ def serialize_asset(asset):
             "embed": serialize_embeds(asset.embed),
             "message_url": serialize_message(asset.message)
         }
+
+    if isinstance(asset, dict):
+        asset = dict(asset)
+
+        if "message_url" not in asset and "message" in asset:
+            asset["message_url"] = serialize_message(
+                asset.pop("message")
+            )
 
     return asset
 
@@ -267,8 +359,17 @@ def deserialize_asset(data, category):
     return asset
 
 
+# ---------------------------------------------------------------- GIFs
+
 def serialize_gif(gif):
     if isinstance(gif, dict):
+        gif = dict(gif)
+
+        if "message_url" not in gif and "message" in gif:
+            gif["message_url"] = serialize_message(
+                gif.pop("message")
+            )
+
         return gif
 
     return {
@@ -301,6 +402,8 @@ def deserialize_gif(data):
     return gif
 
 
+# ---------------------------------------------------------------- Archive Serialization
+
 def serialize_archive(archive):
     archive = validate_archive(archive)
 
@@ -309,10 +412,12 @@ def serialize_archive(archive):
 
     serialized_stats = {
         **stats,
+
         "active_members": {
             str(user_id): serialize_member(member)
             for user_id, member in stats["active_members"].items()
         },
+
         "new_members": [
             (
                 to_json_datetime(joined_at),
@@ -321,10 +426,12 @@ def serialize_archive(archive):
             for joined_at, member in stats["new_members"]
             if isinstance(member, (JARP_Member, dict))
         ],
+
         "favorite_gif": [
             serialize_embeds(embed)
             for embed in stats["favorite_gif"]
         ],
+
         "total_music": stats.get("total_music", 0)
     }
 
@@ -332,30 +439,43 @@ def serialize_archive(archive):
 
     return {
         **archive,
+
         "last_updated": to_json_datetime(archive.get("last_updated")),
+
         "channel_ids": {
             name: getattr(channel, "id", channel)
             for name, channel in archive["channel_ids"].items()
         },
+
         "server_stats": serialized_stats,
+
+        "pinned_months": serialize_pinned_months(
+            archive["pinned_months"]
+        ),
+
         "assets": {
             **assets,
+
             "files": [
                 serialize_asset(asset)
                 for asset in assets["files"]
             ],
+
             "media": [
                 serialize_asset(asset)
                 for asset in assets["media"]
             ],
+
             "art": [
                 serialize_asset(asset)
                 for asset in assets["art"]
             ],
+
             "gifs": {
                 gif_id: serialize_gif(gif)
                 for gif_id, gif in assets["gifs"].items()
             },
+
             "music": [
                 serialize_asset(music)
                 for music in assets["music"]
@@ -363,6 +483,8 @@ def serialize_archive(archive):
         }
     }
 
+
+# ---------------------------------------------------------------- Asset Restoration
 
 async def restore_asset(index, item, category):
     async with DESERIALIZE_SEMAPHORE:
@@ -407,13 +529,17 @@ async def deserialize_category(assets, category):
         return
 
     tasks = [
-        asyncio.create_task(restore_asset(index, item, category))
+        asyncio.create_task(
+            restore_asset(index, item, category)
+        )
         for index, item in enumerate(items, 1)
     ]
 
     result = [None] * total
 
-    for completed, task in enumerate(asyncio.as_completed(tasks), 1):
+    for completed, task in enumerate(
+        asyncio.as_completed(tasks), 1
+    ):
         index, asset, error = await task
 
         if error:
@@ -429,14 +555,19 @@ async def deserialize_category(assets, category):
             print(f"{category}: {completed}/{total}")
 
     assets[category] = [
-        asset for asset in result if asset is not None
+        asset for asset in result
+        if asset is not None
     ]
 
-    print(f"Finished {category}: {len(assets[category])} restored")
+    print(
+        f"Finished {category}: "
+        f"{len(assets[category])} restored"
+    )
 
 
 async def deserialize_gifs(assets):
-    total = len(assets["gifs"])
+    items = list(assets["gifs"].items())
+    total = len(items)
 
     print(f"Starting GIFs: {total} items")
 
@@ -445,19 +576,24 @@ async def deserialize_gifs(assets):
         return
 
     tasks = [
-        asyncio.create_task(restore_gif(index, gif_id, item))
-        for index, (gif_id, item) in enumerate(
-            assets["gifs"].items(), 1
+        asyncio.create_task(
+            restore_gif(index, gif_id, item)
         )
+        for index, (gif_id, item) in enumerate(items, 1)
     ]
 
     gifs = {}
 
-    for completed, task in enumerate(asyncio.as_completed(tasks), 1):
+    for completed, task in enumerate(
+        asyncio.as_completed(tasks), 1
+    ):
         index, gif_id, gif, error = await task
 
         if error:
-            print(f"Failed to restore GIF {index}/{total}: {error}")
+            print(
+                f"Failed to restore GIF "
+                f"{index}/{total}: {error}"
+            )
 
         if gif is not None:
             gifs[gif_id] = gif
@@ -469,6 +605,8 @@ async def deserialize_gifs(assets):
 
     print(f"Finished GIFs: {len(gifs)} restored")
 
+
+# ---------------------------------------------------------------- Archive Deserialization
 
 async def deserialize_archive(archive):
     start_timer = time.perf_counter()
@@ -501,7 +639,10 @@ async def deserialize_archive(archive):
             members[str(user_id)] = JARP_Member.from_dict(member)
 
         except (KeyError, TypeError, ValueError) as error:
-            print(f"Skipping incomplete member {user_id}: {error}")
+            print(
+                f"Skipping incomplete member "
+                f"{user_id}: {error}"
+            )
 
     stats["active_members"] = members
 
@@ -515,9 +656,6 @@ async def deserialize_archive(archive):
 
         joined_at, member = entry
 
-        if not isinstance(member, (JARP_Member, dict)):
-            continue
-
         if isinstance(member, dict):
             try:
                 member = JARP_Member.from_dict(member)
@@ -525,6 +663,9 @@ async def deserialize_archive(archive):
             except (KeyError, TypeError, ValueError) as error:
                 print(f"Skipping incomplete new member: {error}")
                 continue
+
+        elif not isinstance(member, JARP_Member):
+            continue
 
         new_members.append((parse_datetime(joined_at), member))
 
@@ -540,17 +681,22 @@ async def deserialize_archive(archive):
 
     stats["total_music"] = stats.get("total_music", 0)
 
-    for category in ("files", "art", "media", "music"):
+    for category in PINNED_CATEGORIES:
         await deserialize_category(assets, category)
 
     await deserialize_gifs(assets)
 
     elapsed = time.perf_counter() - start_timer
 
-    print(f"Archive Deserialization Time: {await time_taken(elapsed)}")
+    print(
+        f"Archive Deserialization Time: "
+        f"{await time_taken(elapsed)}"
+    )
 
     return archive
 
+
+# ---------------------------------------------------------------- JSON Conversion
 
 def make_json_safe(value):
     if isinstance(value, datetime):
@@ -580,7 +726,7 @@ def make_json_safe(value):
             for key, item in value.items()
         }
 
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, (list, tuple, set)):
         return [
             make_json_safe(item)
             for item in value
@@ -588,6 +734,8 @@ def make_json_safe(value):
 
     return value
 
+
+# ---------------------------------------------------------------- Save Data
 
 async def save_data():
     start_timer = time.perf_counter()
@@ -598,7 +746,7 @@ async def save_data():
         server_name: {
             archive_name: (
                 serialize_archive(archive)
-                if (server_name, str(archive_name)) in LOADED_ARCHIVES
+                if (str(server_name), str(archive_name)) in LOADED_ARCHIVES
                 else archive
             )
             for archive_name, archive in archives.items()
@@ -629,19 +777,33 @@ async def save_data():
 
     elapsed = time.perf_counter() - start_timer
 
-    print(f"Save Data Execution Time: {await time_taken(elapsed)}")
+    print(
+        f"Save Data Execution Time: "
+        f"{await time_taken(elapsed)}"
+    )
 
+
+# ---------------------------------------------------------------- Load Data
 
 async def load_data(server_name, year):
     start_timer = time.perf_counter()
+
+    server_name = str(server_name)
+    year = str(year)
 
     print("Loading Data...")
 
     try:
         print("Reading data.json...")
 
-        with open("data.json", "r", encoding="utf-8") as file:
-            data = json.load(file)
+        with open("data.json", "r", encoding="utf-8-sig") as file:
+            raw_data = file.read()
+
+        if not raw_data.strip():
+            print("data.json is empty. Starting with empty data.")
+            data = {}
+        else:
+            data = json.loads(raw_data)
 
         print("Finished reading data.json.")
 
@@ -653,9 +815,32 @@ async def load_data(server_name, year):
         print(f"data.json contains invalid JSON: {error}")
         raise
 
-    if not isinstance(data, dict):
-        raise ValueError("data.json root is not a valid dictionary.")
+    if data is None:
+        print("data.json contains null. Starting with empty data.")
+        data = {}
 
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"Invalid data.json format: expected a dictionary, "
+            f"got {type(data).__name__}."
+        )
+
+    normalized_data = {}
+
+    for loaded_server, archives in data.items():
+        if not isinstance(archives, dict):
+            print(f"Skipping invalid server data: {loaded_server}")
+            continue
+
+        normalized_data[str(loaded_server)] = {
+            str(archive_year): archive
+            for archive_year, archive in archives.items()
+            if isinstance(archive, dict)
+        }
+
+    data = normalized_data
+
+    # Preserve archives already loaded into memory.
     for loaded_server, loaded_year in tuple(LOADED_ARCHIVES):
         previous_archive = (
             config.DATA.get(loaded_server, {}).get(loaded_year)
@@ -667,16 +852,23 @@ async def load_data(server_name, year):
         else:
             LOADED_ARCHIVES.discard((loaded_server, loaded_year))
 
-    if not isinstance(data.get(server_name), dict):
-        data[server_name] = {}
+    data.setdefault(server_name, {})
 
-    archive_key = (server_name, str(year))
-    archive = data[server_name].get(str(year))
+    archive_key = (server_name, year)
+    archive = data[server_name].get(year)
 
     if archive is not None and archive_key not in LOADED_ARCHIVES:
         print(f"Deserializing archive: {server_name}/{year}")
 
-        data[server_name][str(year)] = await deserialize_archive(archive)
+        try:
+            data[server_name][year] = await deserialize_archive(archive)
+
+        except (ValueError, TypeError, KeyError, AttributeError) as error:
+            print(
+                f"Failed to deserialize archive "
+                f"{server_name}/{year}: {error}"
+            )
+            raise
 
         LOADED_ARCHIVES.add(archive_key)
 
@@ -690,6 +882,9 @@ async def load_data(server_name, year):
 
     elapsed = time.perf_counter() - start_timer
 
-    print(f"Load Data Execution Time: {await time_taken(elapsed)}")
+    print(
+        f"Load Data Execution Time: "
+        f"{await time_taken(elapsed)}"
+    )
 
     return data

@@ -25,14 +25,20 @@ DATA = {}
 async def make_archive():
     archive = {
         "last_updated": None,
+        "pinned_months": {
+            "files": set(),
+            "art": set(),
+            "media": set(),
+            "music": set()
+        },
         "channel_ids": {},
         "server_stats": {
             "messages": 0,
             "total_files": 0,
+            "total_art": 0,
             "total_media": 0,
             "total_music": 0,
             "total_gifs": 0,
-            "total_art": 0,
             "favorite_gif": None,
             "active_members": {},
             "new_members": []
@@ -53,7 +59,7 @@ class JARP_Member():
         self.user = member.name
         self.id = member.id
         self.avatar = member.display_avatar.url
-        self.joined = member.joined_at
+        self.joined = member.joined_at.astimezone(TIME_ZONE)
         self.total_messages = 0
         self.total_files = 0
         self.total_art = 0
@@ -114,26 +120,26 @@ class JARP_Member():
 # ------------------------------------------------------------------ Classses -------------------------------------------------------------------
 class Attachment():
     def __init__(self, attachments, message):
-        self.date = message.created_at
+        self.date = message.created_at.astimezone(TIME_ZONE)
         self.attachments = attachments
         self.message = message.jump_url
 
 class Media():
     def __init__(self, embed, message):
-        self.date = message.created_at
+        self.date = message.created_at.astimezone(TIME_ZONE)
         self.embed = embed
         self.message = message.jump_url
 
 class Gif():
     def __init__(self, gif, message):
         self.count = 1
-        self.last_used = message.created_at
+        self.last_used = message.created_at.astimezone(TIME_ZONE)
         self.gif = gif 
         self.message = message.jump_url
 
     def update(self, message):
         self.count += 1
-        self.last_used = message.created_at
+        self.last_used = message.created_at.astimezone(TIME_ZONE)
         self.gif.set_field_at(0, name="GIF Count", value=self.count, inline=False)
-        self.gif.set_field_at(1, name="Last Used", value=f'<t:{int(message.created_at.timestamp())}:R>', inline=False)
+        self.gif.set_field_at(1, name="Last Used", value=f'<t:{int(self.last_used.timestamp())}:R>', inline=False)
     

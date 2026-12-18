@@ -18,9 +18,10 @@ async def append_gif(message, embed, url, archive: dict):
 
         existing_gif = gifs_store.get(url)
 
-    if existing_gif:
-        existing_gif.update(message)
-    else:
+        if existing_gif:
+            existing_gif.update(message)
+
+    if not existing_gif:
         gif = await frequent_gifs(embed, url, message)
 
         if "klipy" in url:
@@ -48,6 +49,11 @@ async def append_media(message, media, channel, archive: dict):
     assets = archive["assets"]
     user_id = message.author.id
 
+    is_special = False
+
+    if not message.attachments:
+        is_special = await has_special(message, channel, media, archive)
+
     async with media_lock:
         server_stats["total_media"] += 1
 
@@ -55,11 +61,15 @@ async def append_media(message, media, channel, archive: dict):
         if contains_member:
             server_stats["active_members"][user_id].total_media += 1
 
-        if not message.attachments and not await has_special(message, channel, media, archive):
+        if not message.attachments and not is_special:
             assets["media"].append(media)
 
 async def has_special(message, channel, media, archive):
-    return await has_art(message, channel, media, archive) or await has_music(message, media, channel, archive)
+    async with media_lock:
+        return (
+            await has_art(message, channel, media, archive)
+            or await has_music(message, media, channel, archive)
+        )
 
 
 async def has_art(message, channel, media, archive):

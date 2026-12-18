@@ -1,4 +1,5 @@
 import discord
+import aiohttp
 from discord.ext import commands
 from config import *
 
@@ -18,7 +19,15 @@ class Client(commands.Bot):
         
         if message.content.startswith(jarp_ids["YNC"]):
             await message.channel.send(jarp_ids["BEPT"])
-            
+
+    async def setup_hook(self):
+        self.session = aiohttp.ClientSession(
+            timeout=aiohttp.ClientTimeout(total=10),
+            headers={"User-Agent": "Mozilla/5.0"}
+    )
+    async def close(self):
+        await self.session.close()
+        await super().close()
 
 class MessageLinkView(discord.ui.View):
     def __init__(self, message_url):
@@ -30,6 +39,7 @@ class MessageLinkView(discord.ui.View):
                 style=discord.ButtonStyle.link
             )
         )
+
 
 intents = discord.Intents.default()
 intents.message_content = True

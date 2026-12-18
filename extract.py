@@ -5,6 +5,19 @@ from bs4 import BeautifulSoup
 from bot import *
 from data import *
 # ------------------------------------------------------------------- Media --------------------------------------------------------------------
+def get_meta(soup, *properties):
+    for prop in properties:
+        tag = (
+            soup.find("meta", property=prop)
+            or soup.find("meta", attrs={"name": prop})
+        )
+
+        if tag and tag.get("content"):
+            return tag["content"]
+
+    return None
+
+
 def normalize_url(url):
     parsed = urlparse(url)
 
@@ -19,42 +32,38 @@ def normalize_url(url):
 
 
 async def get_og_data(url):
-    timeout = aiohttp.ClientTimeout(total=10)
-
     try:
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.get(url) as response:
-                response.raise_for_status()
+        async with client.session.get(
+            url,
+            timeout=aiohttp.ClientTimeout(total=10)
+        ) as response:
+            response.raise_for_status()
 
-                content_type = response.headers.get("Content-Type", "")
+            if "text/html" not in response.headers.get(
+                "Content-Type", ""
+            ).lower():
+                return None
 
-                if "text/html" not in content_type.lower():
-                    return None
+            soup = BeautifulSoup(
+                await response.read(),
+                "html.parser"
+            )
 
-                html = await response.read()
-                soup = BeautifulSoup(html, "html.parser")
+            data = {
+                tag["property"][3:]: tag["content"]
+                for tag in soup.find_all("meta", property=True)
+                if tag["property"].startswith("og:")
+                and tag.get("content")
+            }
 
-                data = {}
+            return data or None
 
-                for tag in soup.find_all("meta"):
-                    prop = tag.get("property")
-
-                    if prop and prop.startswith("og:"):
-                        data[prop[3:]] = tag.get("content")
-
-                return data if data else None
-
-    except aiohttp.ClientResponseError as e:
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
         return None
-
-    except (aiohttp.ClientError, asyncio.TimeoutError) as e:
-        return None
-
-    return None
 
 
 async def get_gif(url):
-    if url is None:
+    if not url:
         return None
 
     parsed = urlparse(url)
@@ -71,55 +80,44 @@ async def get_gif(url):
             path=parsed.path.removeprefix("/m/")
         ))
 
-    # Direct Klipy CDN
+    # Klipy
     if "klipy.com" in host:
         return None
 
-    headers = {
-        "User-Agent": "Mozilla/5.0"
-    }
-
     try:
-        async with aiohttp.ClientSession(headers=headers) as session:
-            timeout = aiohttp.ClientTimeout(total=10)
-            async with session.get(url, timeout=timeout) as response:
-                response.raise_for_status()
+        async with client.session.get(
+            url,
+            timeout=aiohttp.ClientTimeout(total=10)
+        ) as response:
+            response.raise_for_status()
 
-                content_type = response.headers.get(
-                    "Content-Type", ""
-                ).lower()
+            if "text/html" not in response.headers.get(
+                "Content-Type", ""
+            ).lower():
+                return None
 
-                if "text/html" not in content_type:
-                    return None
+            soup = BeautifulSoup(
+                await response.read(),
+                "html.parser"
+            )
 
-                html = await response.text()
-                soup = BeautifulSoup(html, "html.parser")
+            image = get_meta(
+                soup,
+                "og:image",
+                "twitter:image"
+            )
 
-                # Giphy, Imgur, Klipy, and other webpage metadata
-                for prop in ("og:image", "twitter:image"):
-                    image = (
-                        soup.find("meta", property=prop)
-                        or soup.find("meta", attrs={"name": prop})
-                    )
+            if not image:
+                return None
 
-                    if image and image.get("content"):
-                        image_url = urljoin(
-                            str(response.url),
-                            image["content"]
-                        )
+            image_url = urljoin(str(response.url), image)
+            image_parsed = urlparse(image_url)
 
-                        image_parsed = urlparse(image_url)
+            if (
+                image_parsed.scheme in ("http", "https")
+                and image_parsed.netloc
+            ):
+                return image_url
 
-                        if (
-                            image_parsed.scheme in ("http", "https")
-                            and image_parsed.netloc
-                        ):
-                            return image_url
-
-    except aiohttp.ClientResponseError as e:
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
         return None
-
-    except (aiohttp.ClientError, TimeoutError, ValueError) as e:
-        return None
-
-    return None

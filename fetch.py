@@ -15,16 +15,20 @@ async def fetch_attachments(message, channel, archive: dict):
             forward = message.message_snapshots[0]
 
         attachments = await get_attachments(message, forward)
+
         if attachments:
             attached = Attachment(attachments, message)
+            is_special = await has_special(message, channel, attached, archive)
+
             async with media_lock:
                 contains_member = user_id in server_stats["active_members"]
 
                 server_stats["total_files"] += len(attachments)
+
                 if contains_member:
                     server_stats["active_members"][user_id].total_files += len(attachments)
 
-                if not await has_special(message, channel, attached, archive):
+                if not is_special:
                     files.append(attached)
 
 

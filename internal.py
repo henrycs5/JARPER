@@ -7,7 +7,7 @@ from summary import *
 async def compile(interaction, start, end, archive: dict, guild_id: int):
     start_timer = time.perf_counter()
     DISCORD_SERVER = client.get_guild(guild_id)
-    print(f'Wrapping {DISCORD_SERVER.name} from {start.month}/{start.day}/{start.year} to {end.month}/{end.day}/{end.year} at {interaction.guild.name}! ({interaction.guild.id})')
+    print(f'Wrapping [{DISCORD_SERVER.name}] from {start.month}/{start.day}/{start.year} to {end.month}/{end.day}/{end.year} at [{interaction.guild.name}]! ({interaction.guild.id})')
     server_stats = archive["server_stats"]
     
     print(f'Retrieving Members')
@@ -33,10 +33,13 @@ async def compile(interaction, start, end, archive: dict, guild_id: int):
     print(f'Fetching Media Execution Time: {await time_taken(elasped)}')
     
     await save_data()
-    await condenseSummary(start, archive, guild_id)
-    await send_media(start, archive)
+    await asyncio.gather(
+        condenseSummary(start, archive, guild_id),
+        send_media(start, archive)
+    )
 # -------------------------------------------------------------- SEARCH CHANNELS --------------------------------------------------------------
 async def wrap_category(category, start, end, archive, interaction, discord_server):
+    start_timer = time.perf_counter()
     print(f'Wrapping... [{category}] category')   
     file_channels = []
 
@@ -54,11 +57,23 @@ async def wrap_category(category, start, end, archive, interaction, discord_serv
                 print(f"Missing access to archived threads in #{channel.name}")
     
     await asyncio.gather(*(wrap_channel(channel, start, end, archive, discord_server) for channel in file_channels))
+    elasped = time.perf_counter() - start_timer
+    print(f'Finished Wrapping [{category}] category! ({await time_taken(elasped)})')   
 
 
 async def wrap_channel(channel, start, end, archive, discord_server):
+    midpoint = start + (end - start) / 2
+
+    await asyncio.gather(
+        wrap_month(channel, start, midpoint, archive, discord_server),
+        wrap_month(channel, midpoint, end, archive, discord_server)
+    )
+    # print(f'Finished [{channel.name}] channel!')
+
+
+async def wrap_month(channel, start, end, archive, discord_server):
     server_stats = archive["server_stats"]
-    print(f'Searching... [{channel.name}]')
+
     async for message in channel.history(after=start, before=end, limit=None):
         if message.author.bot:
             continue
@@ -66,10 +81,8 @@ async def wrap_channel(channel, start, end, archive, discord_server):
         user_id = message.author.id
 
         async with media_lock:
-            archive["last_updated"] = max(
-                archive["last_updated"] or message.created_at,
-                message.created_at
-            )
+            date = message.created_at.astimezone(TIME_ZONE)
+            archive["last_updated"] = max(archive["last_updated"] or date, date)
             server_stats["messages"] += 1
 
             if user_id in server_stats["active_members"]:
@@ -81,7 +94,6 @@ async def wrap_channel(channel, start, end, archive, discord_server):
 
         await fetch_attachments(message, channel, archive)
         await fetch_embeds(message, channel, archive)
-    print(f'Finished [{channel.name}]!')
         
 
 async def create_wrap_category(interaction, wrap_name, start, archive):
@@ -92,62 +104,145 @@ async def create_wrap_category(interaction, wrap_name, start, archive):
         await interaction.guild.create_text_channel(f'{start.year}-{name}', category=category)
         channels[name] = discord.utils.get(category.text_channels,name=f'{start.year}-{name}')
 
+    archive["pinned_months"] = {
+        category: set()
+        for category in PINNED_CATEGORIES
+    }
+
     await interaction.followup.send(f'{start.year} Wrap Category and Channels Created!', ephemeral=True)
 
     return category
 # ---------------------------------------------------------------- SEND MEDIA! ----------------------------------------------------------------
 async def send_media(start, archive: dict):
+    await asyncio.gather(
+        send_files(start, archive),
+        send_art(start, archive),
+        send_music(start, archive),
+        send_media_assets(start, archive),
+        send_gifs(archive)
+    )
+    await save_data()
+
+
+async def send_files(start, archive):
     channels = archive["channel_ids"]
     assets = archive["assets"]
+    pinned = archive["pinned_months"]["files"]
 
     print('Sending Files...')
     timer = time.perf_counter()
+
     for file in assets["files"]:
         if file.date > start:
-            await channels["files"].send(embeds=file.attachments, view=MessageLinkView(file.message))
+            message = await channels["files"].send(
+                embeds=file.attachments,
+                view=MessageLinkView(file.message)
+            )
+
+            month_key = (file.date.month, file.message)
+
+            if not any(m == file.date.month for m, _ in pinned):
+                await message.pin()
+                pinned.add(month_key)
 
     elapsed = time.perf_counter() - timer
     print(f'Files: {await time_taken(elapsed)}')
 
 
+async def send_art(start, archive):
+    channels = archive["channel_ids"]
+    assets = archive["assets"]
+    pinned = archive["pinned_months"]["art"]
+
     print('Sending Art...')
     timer = time.perf_counter()
+
     for art in assets["art"]:
         if art.date > start:
             if isinstance(art, Attachment):
-                await channels["art"].send(embeds=art.attachments, view=MessageLinkView(art.message))
+                message = await channels["art"].send(
+                    embeds=art.attachments,
+                    view=MessageLinkView(art.message)
+                )
             else:
-                await channels["art"].send(embed=art.embed, view=MessageLinkView(art.message))
+                message = await channels["art"].send(
+                    embed=art.embed,
+                    view=MessageLinkView(art.message)
+                )
+
+            month_key = (art.date.month, art.message)
+
+            if not any(m == art.date.month for m, _ in pinned):
+                await message.pin()
+                pinned.add(month_key)
 
     elapsed = time.perf_counter() - timer
     print(f'Art: {await time_taken(elapsed)}')
 
 
+async def send_music(start, archive):
+    channels = archive["channel_ids"]
+    assets = archive["assets"]
+    pinned = archive["pinned_months"]["music"]
+
     print('Sending Music...')
     timer = time.perf_counter()
+
     for music in assets["music"]:
         if music.date > start:
             if isinstance(music, Media):
-                await channels["music"].send(embed=music.embed, view=MessageLinkView(music.message))
+                message = await channels["music"].send(
+                    embed=music.embed,
+                    view=MessageLinkView(music.message)
+                )
             else:
-                await channels["music"].send(embeds=music.attachments, view=MessageLinkView(music.message))
+                message = await channels["music"].send(
+                    embeds=music.attachments,
+                    view=MessageLinkView(music.message)
+                )
+
+            month_key = (music.date.month, music.message)
+
+            if not any(m == music.date.month for m, _ in pinned):
+                await message.pin()
+                pinned.add(month_key)
 
     elapsed = time.perf_counter() - timer
     print(f'Music: {await time_taken(elapsed)}')
 
 
+async def send_media_assets(start, archive):
+    channels = archive["channel_ids"]
+    assets = archive["assets"]
+    pinned = archive["pinned_months"]["media"]
+
     print('Sending Media...')
     timer = time.perf_counter()
+
     for media in assets["media"]:
         if media.date > start:
-            await channels["media"].send(embed=media.embed, view=MessageLinkView(media.message))
+            message = await channels["media"].send(
+                embed=media.embed,
+                view=MessageLinkView(media.message)
+            )
+
+            month_key = (media.date.month, media.message)
+
+            if not any(m == media.date.month for m, _ in pinned):
+                await message.pin()
+                pinned.add(month_key)
 
     elapsed = time.perf_counter() - timer
     print(f'Media: {await time_taken(elapsed)}')
 
 
+async def send_gifs(archive):
+    channels = archive["channel_ids"]
+    assets = archive["assets"]
+
     print('Sending Gifs...')
     timer = time.perf_counter()
+
     for giphy in assets["gifs"].values():
         await channels["gifs"].send(embed=giphy.gif)
 
@@ -157,7 +252,7 @@ async def send_media(start, archive: dict):
 async def sort_data(archive: dict):
     assets = archive["assets"]
     server_stats = archive["server_stats"]
-    print(f'Sorting Stuff!')
+    # print(f'Sorting Stuff!')
 
     for category in ("files", "media", "music", "art"):
         assets[category] = sorted(assets[category], key=lambda item: item.date)
