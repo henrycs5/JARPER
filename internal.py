@@ -243,8 +243,14 @@ async def send_gifs(archive):
     print('Sending Gifs...')
     timer = time.perf_counter()
 
-    for giphy in assets["gifs"].values():
-        await channels["gifs"].send(embed=giphy.gif)
+    gifs = list(assets["gifs"].values())
+
+    for i in range(0, len(gifs), 10):
+        batch = gifs[i:i + 10]
+
+        await channels["gifs"].send(
+            embeds=[giphy.gif for giphy in batch]
+        )
 
     elapsed = time.perf_counter() - timer
     print(f'Gifs: {await time_taken(elapsed)}')
