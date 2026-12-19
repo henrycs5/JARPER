@@ -8,7 +8,10 @@ import asyncio
 from datetime import datetime
 from debug import *
 from bot import *
+from pathlib import Path
 
+DATA_FOLDER = Path(__file__).resolve().parent / "data"
+DATA_FILE = DATA_FOLDER / "data.json"
 
 LOADED_ARCHIVES = set()
 
@@ -756,20 +759,22 @@ async def save_data():
 
     converted = make_json_safe(converted)
 
-    temp_path = "data.json.tmp"
+    DATA_FOLDER.mkdir(parents=True, exist_ok=True)
+
+    temp_path = DATA_FOLDER / "data.json.tmp"
 
     try:
         with open(temp_path, "w", encoding="utf-8") as file:
             json.dump(converted, file, indent=4)
 
-        os.replace(temp_path, "data.json")
+        os.replace(temp_path, DATA_FILE)
 
     except (OSError, TypeError, ValueError) as error:
         print(f"Failed to save data: {error}")
 
-        if os.path.exists(temp_path):
+        if temp_path.exists():
             try:
-                os.remove(temp_path)
+                temp_path.unlink()
             except OSError:
                 pass
 
@@ -796,7 +801,7 @@ async def load_data(server_name, year):
     try:
         print("Reading data.json...")
 
-        with open("data.json", "r", encoding="utf-8-sig") as file:
+        with open(DATA_FILE, "r", encoding="utf-8-sig") as file:
             raw_data = file.read()
 
         if not raw_data.strip():

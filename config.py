@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 # --------------------------------------------------------------------- ASSETS ---------------------------------------------------------------------
 load_dotenv()
 IDS = os.getenv("JARP_ID")
-file_path = Path(__file__).parent / IDS
+file_path = Path(__file__).resolve().parent / "data" / IDS
 with open(file_path) as file:
     jarp_ids = json.load(file)
 

@@ -1,5 +1,5 @@
 # JARPER
-A discord bot that compiles images, attachments, gifs, and websites in a discord server to recap the events that happened. Just a fun little personal project I am currently working on for my friends! Think of it as Spotify Wrap.
+A discord bot that compiles (or in other words scrapes) images, attachments, gifs, and websites in a discord server to recap the events that happened. Just a fun little personal project I am currently working on for my friends! Think of it as Spotify Wrap.
 
 ## Main Functionalities
 

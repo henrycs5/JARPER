@@ -1,7 +1,7 @@
 import asyncio
 from bot import *
 from data import *
-from fetch import *
+from media.fetch import *
 from summary import *
 # ------------------------------------------------------------------- Compile -------------------------------------------------------------------
 async def compile(interaction, start, end, archive: dict, guild_id: int):
