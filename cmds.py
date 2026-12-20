@@ -155,22 +155,3 @@ async def load_wrap(interaction: discord.Interaction, year: int, guild_id: str, 
 
     elasped = time.perf_counter() - start_timer
     print(f'Load_Wrap Execution Time: {await time_taken(elasped)}')
-# ------------------------------------------------------------------ Helpers ------------------------------------------------------------------
-async def check_id(defer, guild_id, interaction):
-    if defer:
-        await interaction.response.defer(ephemeral=True)
-    
-    if guild_id is None:
-        guild_id = DEV_ID
-    else:
-        try:
-            guild_id = int(guild_id)
-        except ValueError:
-            await interaction.edit_original_response(content="Command is an Invalid Guild ID")
-            return
-        
-        if client.get_guild(guild_id) is None:
-            await interaction.edit_original_response(content='Invalid Guild ID')
-            return
-    
-    return guild_id
