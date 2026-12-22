@@ -630,8 +630,14 @@ async def deserialize_archive(archive):
     members = {}
 
     for user_id, member in stats["active_members"].items():
+        try:
+            user_id = int(user_id)
+        except (TypeError, ValueError):
+            print(f"Skipping invalid member ID: {user_id}")
+            continue
+
         if isinstance(member, JARP_Member):
-            members[str(user_id)] = member
+            members[user_id] = member
             continue
 
         if not isinstance(member, dict):
@@ -639,7 +645,7 @@ async def deserialize_archive(archive):
             continue
 
         try:
-            members[str(user_id)] = JARP_Member.from_dict(member)
+            members[user_id] = JARP_Member.from_dict(member)
 
         except (KeyError, TypeError, ValueError) as error:
             print(
