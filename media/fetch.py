@@ -1,6 +1,6 @@
 import re
 from bot import *
-from data import *
+from misc.data import *
 from media.embed import *
 from media.stats import *
 # ---------------------------------------------------------------- Attachments ----------------------------------------------------------------

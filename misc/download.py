@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import urlparse, unquote
 from datetime import datetime
 from bot import *
-from debug import *
+from misc.debug import *
 
 
 DOWNLOAD_FOLDER = Path(__file__).resolve().parent / "data" / "download"

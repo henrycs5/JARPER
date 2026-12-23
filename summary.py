@@ -1,5 +1,5 @@
 from bot import *
-from data import *
+from misc.data import *
 
 # -------------------------------------------------------------------- SUMMARY --------------------------------------------------------------------
 async def condenseSummary(year: int, archive, guild_id):

@@ -3,7 +3,7 @@ import asyncio
 from urllib.parse import urlparse, urlunparse, urljoin
 from bs4 import BeautifulSoup
 from bot import *
-from data import *
+from misc.data import *
 # ------------------------------------------------------------------- Media --------------------------------------------------------------------
 def get_meta(soup, *properties):
     for prop in properties:

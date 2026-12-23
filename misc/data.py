@@ -6,7 +6,7 @@ import os
 import asyncio
 
 from datetime import datetime
-from debug import *
+from misc.debug import *
 from bot import *
 from pathlib import Path
 

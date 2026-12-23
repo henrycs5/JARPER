@@ -1,5 +1,5 @@
 from bot import *
-from data import *
+from misc.data import *
 from media.extract import *
 from media.embed import *
 # ----------------------------------------------------------------- Stats ---------------------------------------------------------------------

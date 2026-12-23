@@ -1,6 +1,6 @@
 import asyncio
 from bot import *
-from data import *
+from misc.data import *
 from media.fetch import *
 from summary import *
 # ------------------------------------------------------------------- Compile -------------------------------------------------------------------

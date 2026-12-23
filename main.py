@@ -2,9 +2,10 @@ import discord
 import os
 from dotenv import load_dotenv
 from bot import * 
-from cmds import *
-from debug import *
-from download import *
+from wraps import *
+from misc.debug import *
+from misc.download import *
+from misc.youtube import *
 
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
@@ -48,8 +49,12 @@ async def rezero(interaction: discord.Interaction, year: int, guild_id: str = No
     await unwrap(interaction, year, guild_id, False)
     await load_wrap(interaction, year, guild_id, False)
 
-@client.tree.command(name="download", description="Downloads all images from an archived category", guild=DEV_GUILD)
-async def command_download(interaction: discord.Interaction):
+@client.tree.command(name="image", description="Downloads all files from an archived category being test server embed specific", guild=DEV_GUILD)
+async def command_download_img(interaction: discord.Interaction):
     await download(interaction)
+
+@client.tree.command(name="youtube", description="Downloads a YouTube from a URL", guild=DEV_GUILD)
+async def command_download_yt(interaction: discord.Interaction, url: str, type: str):
+    await handle_youtube_download(interaction, url, type)
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 client.run(TOKEN) # "You really think I would upload my Discord token like that?"

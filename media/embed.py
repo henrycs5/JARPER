@@ -1,7 +1,7 @@
 import discord
 from urllib.parse import urlparse, parse_qs
 from bot import *
-from data import *
+from misc.data import *
 from media.extract import *
 # ------------------------------------------------------------------ Embeds -------------------------------------------------------------------
 async def get_attachments(message, forward):
