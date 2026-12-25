@@ -17,7 +17,7 @@ from bot import *
 from misc.debug import *
 
 
-DOWNLOAD_FOLDER = Path(__file__).resolve().parent / "data" / "download"
+DOWNLOAD_FOLDER = Path(__file__).resolve().parent.parent / "data" / "download"
 DOWNLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 
 HASH_FILE = DOWNLOAD_FOLDER / "download_hashes.json"

@@ -13,7 +13,7 @@ from misc.debug import *
 # CONFIGURATION
 # ==========================================
 
-DOWNLOAD_FOLDER = Path(__file__).resolve().parent / "data" / "download"
+DOWNLOAD_FOLDER = Path(__file__).resolve().parent.parent / "data" / "youtube"
 DOWNLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 
 FFMPEG_LOCATION = r"C:\ffmpeg\bin"
